@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Flappy Bird JS</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { background: #70c5ce; overflow: hidden; }
+        #info {
+      display: flex;
+      justify-content: space-between;
+      background: #fff8a3;
+      padding: 15px;
+      margin: 10px auto;
+      width: 95%;
+      border-radius: 10px;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.3);
+      text-align: left;
+    }
+
+    #info div {
+      width: 48%;
+    }
+    canvas { background: linear-gradient(#70c5ce, #fff); display: block; margin: 0 auto; }
+  </style>
+</head>
+<body>
+  <div id="info">
+    <div>
+      <h3>Game Instructions </h3>
+      <p>Try to fly the bird through the pipes without hitting them or the ground. Each successful pass increases your score.</p>
+      <p><strong>How to Play:</strong> Press SPACE to make the bird jump. Press R to restart the game.</p>
+    </div>
+    
+  </div>
+
+  <canvas id="game"></canvas>
+
+<script>
+
+    //وسيم – الكانفس والطائر ورسمه//
+    const canvas = document.getElementById("game");
+    const ctx = canvas.getContext("2d");
+    canvas.width = 400;
+    canvas.height = 600;
+
+    let bird = { x: 100, y: 150, width: 30, height: 30, gravity: 0.2, lift: -5, velocity: 0 };
+    let pipes = [];
+    let score = 0;
+    let gameOver = false;
+    let highScore = localStorage.getItem('highScore') || 0;
+
+    // الحالة الجديدة – اللعبة ما تبدأ إلا إذا ضغط مسافة
+    let gameStarted = false;
+    let pipeInterval = null;
+
+    function drawBird() {
+      ctx.fillStyle = "yellow";
+      ctx.beginPath();
+      ctx.arc(bird.x, bird.y, bird.width / 2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    //----------------------------------------------//
+
+    //زياد – إنشاء الأنابيب ورسمها//
+    function createPipe() {
+      let gap = 120;
+      let top = Math.random() * (canvas.height / 2);
+      pipes.push({
+        x: canvas.width,
+        topHeight: top,
+        bottomY: top + gap,
+        width: 50,
+      });
+    }
+
+    function drawPipes() {
+      ctx.fillStyle = "green";
+      pipes.forEach(pipe => {
+        // الأنبوب العلوي
+        ctx.fillRect(pipe.x, 0, pipe.width, pipe.topHeight);
+        // الأنبوب السفلي
+        ctx.fillRect(pipe.x, pipe.bottomY, pipe.width, canvas.height - pipe.bottomY);
+      });
+    }
+
+    //---------------------------------------------------//
+
+   //تركي – التحديث وحركة اللعبة//
+    function update() {
+
+      // اللعبة موقفه لين تضغط مسافة
+      if (!gameStarted) return;
+      if (gameOver) return;
+
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      ctx.fillStyle = "white";
+      ctx.font = "24px Arial";
+      ctx.fillText("Score: " + score, 10, 30);
+      ctx.fillText("High: " + highScore, 280, 30);
+
+      bird.velocity += bird.gravity;
+      bird.y += bird.velocity;
+
+      // طيح أو طلع فوق
+      if (bird.y + bird.height / 2 >= canvas.height || bird.y - bird.height / 2 <= 0) {
+        endGame();
+      }
+
+      pipes.forEach(pipe => {
+        pipe.x -= 2;
+
+        // تصادم الطائر مع الأنابيب
+        if (
+          bird.x + bird.width / 2 > pipe.x &&
+          bird.x - bird.width / 2 < pipe.x + pipe.width &&
+          (bird.y - bird.height / 2 < pipe.topHeight || bird.y + bird.height / 2 > pipe.bottomY)
+        ) {
+          endGame();
+        }
+
+        // احتساب النقاط
+        if (pipe.x + pipe.width === Math.floor(bird.x)) score++;
+      });
+
+      // رسم
+      drawBird();
+      drawPipes();
+
+      ctx.fillStyle = "white";
+      ctx.font = "24px Arial";
+      ctx.fillText("Score: " + score, 10, 30);
+
+      requestAnimationFrame(update);
+    }
+
+    //-----------------------------------------------------------------------------------------------------//
+
+    //عماد – التصادم ونهاية اللعبة//
+    function endGame() {
+
+      if (score > highScore) {
+        highScore = score;
+        localStorage.setItem('highScore', highScore);
+      }
+
+      gameOver = true;
+
+      // وقف الأنابيب
+      if (pipeInterval) {
+        clearInterval(pipeInterval);
+        pipeInterval = null;
+      }
+
+      ctx.fillStyle = "rgba(0,0,0,0.6)";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = "white";
+      ctx.font = "36px Arial";
+      ctx.fillText("Game Over!", 100, 300);
+      ctx.font = "24px Arial";
+      ctx.fillText("Score: " + score, 150, 340);
+      ctx.fillText("Press R to Restart", 110, 380);
+    }
+
+    //----------------------------------------------------------------------------------------------------//
+
+    //علي القرني – التحكم وإعادة التشغيل//
+    document.addEventListener("keydown", e => {
+
+      // أول ضغطة مسافة تبدأ اللعبة
+      if (e.key === " " && !gameStarted) {
+        gameStarted = true;
+
+        // نبدأ الأنابيب بعد البدء
+        if (!pipeInterval) pipeInterval = setInterval(createPipe, 2000);
+
+        update();
+
+        bird.velocity = bird.lift;
+        return;
+      }
+
+      // قفزة
+      if (e.key === " " && gameStarted && !gameOver) {
+        bird.velocity = bird.lift;
+      }
+
+      // إعادة تشغيل
+      if (e.key.toLowerCase() === "r" && gameOver) restart();
+    });
+
+    function restart() {
+      bird.y = 150;
+      bird.velocity = 0;
+      pipes = [];
+      score = 0;
+      gameOver = false;
+      gameStarted = false;
+
+      // تنظيف interval
+      if (pipeInterval) {
+        clearInterval(pipeInterval);
+        pipeInterval = null;
+      }
+
+      // عرض وضع الانتظار
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      drawBird();
+      ctx.fillStyle = "white";
+      ctx.font = "24px Arial";
+      ctx.fillText("Press SPACE to Start", 90, 300);
+      ctx.fillText("High: " + highScore, 150, 330);
+    }
+
+    // رسم البداية
+    restart();
+
+</script>
+
+</body>
+</html>
